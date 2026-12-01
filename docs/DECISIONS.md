@@ -852,3 +852,77 @@ reintroducing the typo and watching it fail, rather than assuming.
 **Customer uniqueness on edit** is covered now too: saving a customer without
 changing their email must not collide with their own row. It already worked;
 there was no test holding it in place.
+
+---
+
+## 2026-12-01 — Pointing the metals feed at a real provider
+
+Tim found Metals-API and asked whether its data structure fits the Live
+Metals API toggle. It does, but reading the documentation turned up four
+things the seam had assumed away. None of them is specific to that supplier,
+so all four became configuration rather than a class per vendor (rule 3.3).
+
+**The key is not always a bearer token.** Metals-API wants it as an
+`access_key` query parameter. The provider row now carries `auth_style`
+(bearer, query, header, none) and `auth_parameter`. Bearer stays the default,
+so nothing configured before this behaves differently.
+
+**Feeds quote market codes, item records carry words.** A reply keyed `XAU`
+never matched a piece described as "18k yellow gold". The provider row now
+carries a `symbol_aliases` map from feed key to metal word.
+
+**Some feeds answer with the inverse of the price.** With USD as the base,
+Metals-API returns `XAU: 0.00048` — troy ounces per dollar — *and*
+`USDXAU: 2069.66`, the price. Both are in the same reply, both are positive
+numbers that parse cleanly, and the inverted one is listed first.
+
+This is the dangerous one, because it does not fail. Read the wrong way round
+it prices 18k gold at about 0.0000117 per gram: a ten gram ring carries a
+metal value of roughly a hundredth of a cent, and the only symptom is a
+suspiciously cheap ring. So it is defended twice.
+
+- The seeded alias map lists *only* the `USD`-prefixed keys, so the inverted
+  ones are filtered out before anything reads them. There is also a
+  `rates_are_inverted` flag for a feed that offers no direct form.
+- A plausibility check compares every live rate against the base rate table
+  the business already maintains. Further than `pricing.live_rates_sanity_multiple`
+  (default 10×) in either direction is treated as a misconfiguration, not a
+  market move: the rate is refused, the table is used, and the price working
+  says plainly why. Wide on purpose — it is there to catch a decimal point in
+  the wrong place, not to second-guess the market.
+
+**An error can arrive inside a 200.** `success: false` with an error object is
+a common convention, and it is how a revoked key and an exhausted monthly
+quota both present. Those are the two failures a shop can actually act on, so
+the stated reason is now read generically and kept in the fetch log, instead
+of every one of them reading "no rates could be read from it".
+
+### What was not changed
+
+The cache interval stays at fifteen minutes. The cheapest Metals-API plan is
+$19.99/mo for 2,500 calls, and fetches are lazy — one per interval in which
+somebody actually prices something, not a poll — so a shop pricing through a
+working day lands in the hundreds per month. Continuous round-the-clock
+polling at this interval would be about 2,880 and would not fit.
+
+There is no free tier; a new account gets 50 one-time calls, which is enough
+to prove the connection with the Test Connection button and no more.
+
+### Found while testing it: a settings save could fail in silence
+
+Putting an out-of-range value in the new field and pressing Save did nothing
+at all. The page did not move, nothing was written, and no message appeared —
+the form looked like it had saved.
+
+The cause is general, not specific to this field. Every settings screen
+validates, but only some fields carry an `@error` line beneath them, so a rule
+on any field without one failed invisibly. That has been true of all nine
+settings screens from the beginning.
+
+The shared `partials-saved` include now reports the failure as well as the
+success, listing every message. One change, all nine screens. Two tests hold
+it: one that a refused save says so, and one that a refused save writes
+nothing.
+
+Caught by clicking the button. A render test cannot press Save, which is why
+it survived this long.

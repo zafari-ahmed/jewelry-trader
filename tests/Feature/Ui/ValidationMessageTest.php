@@ -4,6 +4,7 @@ namespace Tests\Feature\Ui;
 
 use App\Livewire\Customers\CustomerList;
 use App\Livewire\Settings\Pos;
+use App\Livewire\Settings\Pricing;
 use App\Models\Customer;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -31,6 +32,41 @@ class ValidationMessageTest extends TestCase
         $user->assignRole(RolesAndPermissionsSeeder::SUPER_ADMIN);
 
         return $user->fresh();
+    }
+
+    /**
+     * A rejected save has to say so.
+     *
+     * Only some settings fields carry an @error line of their own. A rule on
+     * one that does not used to fail in complete silence: the page did not
+     * move, nothing was written, and the form looked like it had saved. Found
+     * by pressing the button rather than by rendering the page.
+     */
+    public function test_a_refused_settings_save_says_so_even_with_no_inline_error(): void
+    {
+        $component = Livewire::actingAs($this->superAdmin())->test(Pricing::class)
+            // Out of range, and the field has no @error line beneath it.
+            ->set('state.live_rates_sanity_multiple', 5000)
+            ->call('save');
+
+        $component->assertHasErrors('state.live_rates_sanity_multiple')
+            ->assertSee('Nothing was saved')
+            ->assertSee('The rate sanity check field must not be greater than 1000.');
+    }
+
+    public function test_a_refused_settings_save_writes_nothing(): void
+    {
+        $user = $this->superAdmin();
+        $before = \App\Models\Setting::get('pricing.live_rates_cache_seconds');
+
+        $this->assertNotNull($before, 'The setting should already have a seeded value to compare against.');
+
+        Livewire::actingAs($user)->test(Pricing::class)
+            ->set('state.live_rates_cache_seconds', 5)
+            ->call('save')
+            ->assertHasErrors('state.live_rates_cache_seconds');
+
+        $this->assertSame($before, \App\Models\Setting::get('pricing.live_rates_cache_seconds'));
     }
 
     public function test_a_blank_customer_name_is_reported_without_the_property_path(): void

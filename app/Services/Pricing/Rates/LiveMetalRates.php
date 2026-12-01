@@ -53,6 +53,10 @@ class LiveMetalRates implements MetalRateProvider
         if ($match !== null) {
             [$label, $perGram] = $match;
 
+            if ($this->isImplausible($baseRate, $perGram)) {
+                return $this->rejectImplausible($label, $baseRate, $perGram);
+            }
+
             $this->source = $baseRate !== null && $baseRate > 0
                 ? 'live feed · '.$label.' '.$this->movement($baseRate, $perGram).' the base rate'
                 : 'live feed · '.$label;
@@ -158,13 +162,22 @@ class LiveMetalRates implements MetalRateProvider
         try {
             $key = (string) Setting::get('pricing.live_rates_api_key', '');
 
-            $response = Http::timeout((int) Setting::get('pricing.live_rates_timeout_seconds', 10))
-                ->when($key !== '', fn ($request) => $request->withToken($key))
-                ->acceptJson()
-                ->get($endpoint);
+            $response = $this->authenticate(
+                Http::timeout((int) Setting::get('pricing.live_rates_timeout_seconds', 10))->acceptJson(),
+                $key,
+                $provider,
+            )->get($this->withKeyInQuery($endpoint, $key, $provider));
 
-            if ($response->successful()) {
-                $rates = $this->readRates($response->json(), $provider);
+            $body = $response->json();
+            $stated = $this->statedError($body);
+
+            if ($stated !== null) {
+                // A feed may answer 200 and say no in the body. Quota and key
+                // problems arrive this way, and they are the two a shop can
+                // actually act on, so the words are worth keeping.
+                $error = $stated;
+            } elseif ($response->successful()) {
+                $rates = $this->readRates($body, $provider);
 
                 if ($rates === []) {
                     $error = 'The feed answered but no rates could be read from it.';
@@ -253,23 +266,42 @@ class LiveMetalRates implements MetalRateProvider
             ? $provider->quoted_per_ounce
             : (bool) Setting::get('pricing.live_rates_quoted_per_ounce', true);
 
+        $inverted = $provider
+            ? $provider->rates_are_inverted
+            : (bool) Setting::get('pricing.live_rates_inverted', false);
+
         $gramsPerTroyOunce = 31.1034768;
+        $aliases = $provider?->aliases() ?? [];
         $covered = $this->coveredMetals();
         $out = [];
 
         foreach ($rates as $metal => $value) {
-            $metal = strtolower((string) $metal);
+            $metal = strtolower(trim((string) $metal));
 
             if (! is_numeric($value) || (float) $value <= 0) {
                 continue;
             }
+
+            // Feeds quote market codes; item records carry words. The map
+            // lives on the provider row, so a feed with its own vocabulary
+            // needs a form rather than a class.
+            $metal = $aliases[$metal] ?? $metal;
 
             // A feed may quote more than the business wants to price from.
             if ($covered !== [] && ! in_array($metal, $covered, true)) {
                 continue;
             }
 
-            $out[$metal] = $perOunce ? (float) $value / $gramsPerTroyOunce : (float) $value;
+            $value = (float) $value;
+            $perUnit = $inverted ? 1 / $value : $value;
+
+            // If a feed does quote two keys for one metal, the first wins.
+            // That is only a tie-break, not a safeguard — which of them
+            // comes first is the feed's choice, not ours. The guard that
+            // actually protects the price is the plausibility check against
+            // the base table; the way to avoid the question altogether is to
+            // alias one key per metal, as the seeded rows do.
+            $out[$metal] ??= $perOunce ? $perUnit / $gramsPerTroyOunce : $perUnit;
         }
 
         return $out;
@@ -325,6 +357,132 @@ class LiveMetalRates implements MetalRateProvider
         }
 
         return $perGram;
+    }
+
+    /**
+     * Present the key the way this feed expects it.
+     *
+     * Bearer is not universal. Several metals feeds want the key as an
+     * ordinary query parameter, and one that wants a named header is not
+     * unusual either. None of that is worth a class per vendor.
+     */
+    private function authenticate(\Illuminate\Http\Client\PendingRequest $request, string $key, ?ProviderRow $provider): \Illuminate\Http\Client\PendingRequest
+    {
+        if ($key === '') {
+            return $request;
+        }
+
+        $style = strtolower((string) ($provider?->auth_style ?: Setting::get('pricing.live_rates_auth_style', 'bearer')));
+        $parameter = trim((string) ($provider?->auth_parameter ?: Setting::get('pricing.live_rates_auth_parameter', '')));
+
+        return match ($style) {
+            'none', 'query' => $request,
+            'header' => $parameter === '' ? $request : $request->withHeaders([$parameter => $key]),
+            default => $request->withToken($key),
+        };
+    }
+
+    /**
+     * The query-parameter case, which has to touch the URL rather than the
+     * headers. Appended rather than replacing anything already in the
+     * address, so a stored endpoint keeps its base and symbols.
+     */
+    private function withKeyInQuery(string $endpoint, string $key, ?ProviderRow $provider): string
+    {
+        $style = strtolower((string) ($provider?->auth_style ?: Setting::get('pricing.live_rates_auth_style', 'bearer')));
+
+        if ($key === '' || $style !== 'query') {
+            return $endpoint;
+        }
+
+        $parameter = trim((string) ($provider?->auth_parameter ?: Setting::get('pricing.live_rates_auth_parameter', '')));
+
+        if ($parameter === '') {
+            return $endpoint;
+        }
+
+        return $endpoint
+            .(str_contains($endpoint, '?') ? '&' : '?')
+            .$parameter.'='.urlencode($key);
+    }
+
+    /**
+     * An error the feed stated in the body of an otherwise fine response.
+     *
+     * "success": false with an error object is a common enough convention
+     * to read generically. Without this, a key that has been revoked or a
+     * month's quota that has run out both arrive as the uninformative
+     * "no rates could be read from it".
+     */
+    private function statedError(mixed $body): ?string
+    {
+        if (! is_array($body) || ($body['success'] ?? null) !== false) {
+            return null;
+        }
+
+        $error = $body['error'] ?? null;
+
+        if (is_string($error) && trim($error) !== '') {
+            return trim($error);
+        }
+
+        if (is_array($error)) {
+            $info = (string) ($error['info'] ?? $error['message'] ?? $error['type'] ?? '');
+            $code = $error['code'] ?? null;
+
+            if (trim($info) !== '') {
+                return $code === null ? trim($info) : trim($info).' (code '.$code.')';
+            }
+        }
+
+        return 'The feed refused the request but gave no reason.';
+    }
+
+    /**
+     * Is this rate too far from the table to be a market movement?
+     *
+     * This guard exists because of a specific and quiet failure. Several
+     * feeds answer with the inverse of the price — how much metal one
+     * dollar buys — so gold arrives as 0.00048 rather than 2069. Read the
+     * wrong way round it is still a positive number, still parses, and
+     * still prices the piece. It prices a gold ring at a fraction of a
+     * cent, and nothing anywhere says so.
+     *
+     * Comparing against the table the business already maintains catches
+     * that, and catches a feed that quietly changes unit or currency too.
+     * The multiple is wide on purpose: it is there to catch a decimal
+     * point in the wrong place, not to second-guess the market.
+     */
+    private function isImplausible(?float $baseRate, float $perGram): bool
+    {
+        $multiple = (float) Setting::get('pricing.live_rates_sanity_multiple', 10);
+
+        if ($baseRate === null || $baseRate <= 0 || $multiple <= 1 || $perGram <= 0) {
+            return false;
+        }
+
+        return $perGram > $baseRate * $multiple || $perGram < $baseRate / $multiple;
+    }
+
+    /**
+     * Keep the shop open, and say plainly why the feed was not used.
+     *
+     * The label is surfaced in the price working, so the person pricing the
+     * piece reads it at the moment it matters rather than finding it in a
+     * log afterwards.
+     */
+    private function rejectImplausible(string $label, ?float $baseRate, float $perGram): ?float
+    {
+        Log::warning('Live metal rate rejected as implausible', [
+            'metal' => $label,
+            'live_per_gram' => $perGram,
+            'base_per_gram' => $baseRate,
+        ]);
+
+        $this->source = 'base rate table (live feed quoted $'.number_format($perGram, 4)
+            .'/g for '.$label.', too far from your table to trust)';
+
+        return $baseRate;
     }
 
     private function movement(float $base, float $live): string

@@ -54,6 +54,31 @@ class Pricing extends SettingsComponent
             'state.live_rates_endpoint' => ['nullable', 'url'],
             'state.live_rates_cache_seconds' => ['required', 'integer', 'min:60'],
             'state.live_rates_timeout_seconds' => ['required', 'integer', 'min:1', 'max:60'],
+
+            // A dialect the reader does not understand has to be refused
+            // here, where it is a message on a form, rather than at the
+            // moment somebody is trying to price a piece.
+            'state.live_rates_auth_style' => ['required', 'in:bearer,query,header,none'],
+            'state.live_rates_auth_parameter' => ['nullable', 'string', 'max:64'],
+            'state.live_rates_sanity_multiple' => ['required', 'integer', 'min:0', 'max:1000'],
+        ];
+    }
+
+    /**
+     * The handful of pricing fields whose derived name reads poorly.
+     *
+     * "live rates sanity multiple" is what the key spells; it is not what
+     * anyone calls the thing.
+     */
+    protected function fieldNames(): array
+    {
+        return [
+            'state.live_rates_sanity_multiple' => 'rate sanity check',
+            'state.live_rates_auth_style' => 'how the feed wants its key',
+            'state.live_rates_auth_parameter' => 'key parameter name',
+            'state.live_rates_endpoint' => 'feed URL',
+            'state.live_rates_cache_seconds' => 'feed re-check interval',
+            'state.live_rates_timeout_seconds' => 'feed timeout',
         ];
     }
 

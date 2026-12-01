@@ -280,7 +280,30 @@ want to change and cannot, tell us: that is a gap, not a limitation.</p>
    key and webhook signing secret from your Stripe test dashboard. Once saved they are
    encrypted and never shown again — the form displays a masked placeholder, and
    entering nothing leaves the stored key untouched. Switch on the payment methods you
-   accept: card, cash, split.</p></div></div><div class="step"><div class="n">4</div><div class="b"><h4>Pricing &mdash; <span class='path'>Settings → Pricing</span> and <span class='path'>Pricing Control</span></h4><p>Your opening rate table is already loaded: metal rates, the diamond size
+   accept: card, cash, split.</p>
+   <p><strong>Where those three values are, in Stripe.</strong> Sign in at
+   <span class="path">dashboard.stripe.com</span> and turn on the
+   <strong>Test mode</strong> switch at the top right — every value below must be
+   taken with that switch on, and test keys always contain the word
+   <code>test</code>.</p>
+   <ul>
+     <li><strong>Publishable key</strong> and <strong>secret key</strong> —
+         <span class="path">Developers → API keys</span>. The publishable key is shown
+         in full and begins <code>pk_test_</code>. The secret key begins
+         <code>sk_test_</code> and is hidden behind a <em>Reveal</em> button; Stripe
+         shows it once, so copy it straight into our Payments screen and save.</li>
+     <li><strong>Webhook signing secret</strong> —
+         <span class="path">Developers → Webhooks → Add endpoint</span>. For the
+         endpoint URL use your own address followed by
+         <code>/webhooks/stripe</code>. Subscribe it to
+         <code>payment_intent.succeeded</code> and <code>charge.refunded</code>.
+         Once the endpoint is created, its signing secret appears on the endpoint's
+         own page and begins <code>whsec_</code>.</li>
+   </ul>
+   <p>The webhook is how Stripe tells the system that a payment finished when the
+   browser never made it back — a card that completes while the till is closing, for
+   instance. Card sales will still work without it, but an order can be left reading
+   as unpaid, so it is worth doing once.</p></div></div><div class="step"><div class="n">4</div><div class="b"><h4>Pricing &mdash; <span class='path'>Settings → Pricing</span> and <span class='path'>Pricing Control</span></h4><p>Your opening rate table is already loaded: metal rates, the diamond size
    bands, the fancy-cut rates, clarity, colour and cut adjustments, treatment
    discounts, maker multipliers and the insurance figures by category.</p>
    <p><span class="path">Pricing Control</span> shows all four pricing layers at once

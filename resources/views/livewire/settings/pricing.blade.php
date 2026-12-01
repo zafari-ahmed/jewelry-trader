@@ -180,10 +180,59 @@
                         <label class="mb-5 block text-label font-semibold">Where the rates sit in the response</label>
                         <x-ui.input wire:model="state.live_rates_path" placeholder="rates" />
                     </div>
+
+                    {{--
+                        How the key is presented, and which way round the
+                        numbers are. A provider chosen above carries its own
+                        answers to these; they are here for a feed configured
+                        by hand, so a new one never needs a deploy.
+                    --}}
+                    <div class="grid gap-12 sm:grid-cols-2">
+                        <div>
+                            <label class="mb-5 block text-label font-semibold">How the feed wants its key</label>
+                            <x-ui.select wire:model.live="state.live_rates_auth_style">
+                                @foreach ([
+                                    'bearer' => 'Authorization header (bearer token)',
+                                    'query' => 'Part of the address',
+                                    'header' => 'A named header',
+                                    'none' => 'No key needed',
+                                ] as $value => $label)
+                                    <option value="{{ $value }}">{{ $label }}</option>
+                                @endforeach
+                            </x-ui.select>
+                        </div>
+                        <div @if (in_array($state['live_rates_auth_style'] ?? 'bearer', ['bearer', 'none'], true)) hidden @endif>
+                            <label class="mb-5 block text-label font-semibold">Parameter or header name</label>
+                            <x-ui.input wire:model="state.live_rates_auth_parameter" placeholder="access_key" />
+                        </div>
+                    </div>
+
                     <label class="flex items-center gap-10 text-body-sm">
                         <input type="checkbox" wire:model="state.live_rates_quoted_per_ounce" class="size-16 accent-navy">
                         The feed quotes per troy ounce
                     </label>
+                    <label class="flex items-start gap-10 text-body-sm">
+                        <input type="checkbox" wire:model="state.live_rates_inverted" class="mt-3 size-16 accent-navy">
+                        <span>
+                            The feed quotes metal per dollar, not the price
+                            <span class="mt-3 block text-caption text-muted">
+                                Some feeds answer how much metal a dollar buys. Read the wrong way round that is
+                                silently wrong rather than broken, which is what the check below is for.
+                            </span>
+                        </span>
+                    </label>
+
+                    <div>
+                        <label class="mb-5 block text-label font-semibold">Refuse a live rate this far from your table</label>
+                        <div class="flex items-center gap-10">
+                            <x-ui.input wire:model="state.live_rates_sanity_multiple" class="w-80" />
+                            <span class="text-body-sm text-muted">× above or below</span>
+                        </div>
+                        <div class="mt-4 text-caption text-muted">
+                            A rate further out than this is treated as a misconfiguration rather than a market move:
+                            your own table is used instead and the price working says so. Set 0 to stop checking.
+                        </div>
+                    </div>
 
                     <div>
                         <x-ui.eyebrow class="mb-8">Metals to take from the feed</x-ui.eyebrow>

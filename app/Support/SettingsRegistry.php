@@ -282,6 +282,10 @@ class SettingsRegistry
             'pricing.live_rates_alert_recipients' => ['type' => 'string', 'default' => null, 'label' => 'Alert recipients', 'help' => 'Comma-separated email addresses.'],
             'pricing.live_rates_cache_seconds' => ['type' => 'integer', 'default' => 900, 'label' => 'Re-check the feed every (seconds)'],
             'pricing.live_rates_timeout_seconds' => ['type' => 'integer', 'default' => 10, 'label' => 'Feed timeout (seconds)'],
+            'pricing.live_rates_auth_style' => ['type' => 'string', 'default' => 'bearer', 'label' => 'How the feed wants its key', 'help' => 'bearer = Authorization header · query = part of the address · header = a named header · none.'],
+            'pricing.live_rates_auth_parameter' => ['type' => 'string', 'default' => null, 'label' => 'Key parameter or header name', 'help' => 'The name the feed expects, e.g. access_key. Not needed for bearer.'],
+            'pricing.live_rates_inverted' => ['type' => 'boolean', 'default' => false, 'label' => 'Feed quotes metal per currency unit', 'help' => 'On when the feed answers how much metal a dollar buys rather than the price. Read the wrong way round this is silently wrong, so the sanity check below guards it.'],
+            'pricing.live_rates_sanity_multiple' => ['type' => 'integer', 'default' => 10, 'label' => 'Reject a live rate this many times off the table', 'help' => 'A live rate further than this from your base rate is treated as a misconfiguration, not a market move. Zero or one disables the check.'],
             'pricing.metal_purity_fractions' => ['type' => 'json', 'default' => [
                 '24k' => 0.999, '22k' => 0.917, '18k' => 0.75, '14k' => 0.585,
                 '10k' => 0.417, '9k' => 0.375,
