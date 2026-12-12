@@ -107,5 +107,53 @@
                 </div>
             </form>
         </x-ui.card>
+
+        {{--
+            Categories. They decide which fields the intake form demands, so
+            they sit beside the rules rather than in a seeder nobody can
+            reach.
+        --}}
+        <x-ui.card :title="$editingCategoryId ? 'Edit category' : 'Categories'">
+            <div class="flex flex-col gap-9">
+                @foreach ($allCategories as $cat)
+                    <div class="flex flex-wrap items-center gap-10 rounded-surface border border-border-card px-13 py-9"
+                        wire:key="cat-{{ $cat->id }}">
+                        <span class="flex-1 text-body-sm {{ $cat->is_active ? 'font-semibold' : 'text-muted line-through' }}">{{ $cat->name }}</span>
+                        <span class="font-mono text-caption text-muted">{{ $cat->slug }}</span>
+                        <button type="button" wire:click="editCategory({{ $cat->id }})"
+                            class="cursor-pointer text-caption hover:text-gold">Rename</button>
+                        <button type="button" wire:click="toggleCategory({{ $cat->id }})"
+                            class="cursor-pointer text-caption text-muted hover:text-ink">{{ $cat->is_active ? 'Retire' : 'Restore' }}</button>
+                    </div>
+                @endforeach
+            </div>
+
+            <form wire:submit="saveCategory" class="mt-15 flex flex-col gap-12 border-t border-rule pt-15">
+                <div class="grid gap-12 sm:grid-cols-2">
+                    <div>
+                        <label class="mb-5 block text-label font-semibold">Name</label>
+                        <x-ui.input wire:model="categoryForm.name" placeholder="Cufflinks"
+                            :status="$errors->has('categoryForm.name') ? 'red' : null" />
+                        @error('categoryForm.name')<div class="mt-4 text-caption text-status-required">{{ $message }}</div>@enderror
+                    </div>
+                    <div>
+                        <label class="mb-5 block text-label font-semibold">Code</label>
+                        <x-ui.input wire:model="categoryForm.slug" placeholder="cufflinks"
+                            :status="$errors->has('categoryForm.slug') ? 'red' : null" />
+                        @error('categoryForm.slug')<div class="mt-4 text-caption text-status-required">{{ $message }}</div>@enderror
+                    </div>
+                </div>
+                <div class="text-caption text-muted">
+                    Retiring a category keeps every piece already catalogued under it and simply stops offering it
+                    on new ones. Nothing is deleted.
+                </div>
+                <div class="flex flex-wrap gap-9">
+                    <x-ui.button type="submit" variant="primary">{{ $editingCategoryId ? 'Save category' : 'Add category' }}</x-ui.button>
+                    @if ($editingCategoryId)
+                        <x-ui.button type="button" wire:click="cancelCategory">Cancel</x-ui.button>
+                    @endif
+                </div>
+            </form>
+        </x-ui.card>
     </div>
 </div>

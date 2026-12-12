@@ -6,6 +6,27 @@
         <div class="rounded-surface border border-status-required bg-status-required-ground px-18 py-11 text-body-sm text-status-required">{{ $error }}</div>
     @endif
 
+    {{--
+        A rule that fails on a step you are not looking at.
+
+        This form is a three-step wizard sharing one error bag, and most of
+        the @error lines live beside their field on step 2. A rule broken
+        from step 1 — "Add photos" reaches the same save path — put its
+        message somewhere nobody could see it, so the button appeared to do
+        nothing. Every message gets a home here regardless of the step it
+        came from.
+    --}}
+    @if ($errors->any())
+        <div class="rounded-surface border border-status-required bg-status-required-badge px-18 py-11 text-body-sm text-status-required">
+            <div class="font-semibold">This could not be saved yet.</div>
+            <ul class="mt-6 flex list-disc flex-col gap-3 pl-16">
+                @foreach ($errors->all() as $message)
+                    <li>{{ $message }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     {{-- Step rail --}}
     <div class="flex flex-wrap items-center gap-10">
         @foreach ([1 => 'Photography', 2 => 'Item record', 3 => 'Review'] as $number => $label)

@@ -926,3 +926,144 @@ nothing.
 
 Caught by clicking the button. A render test cannot press Save, which is why
 it survived this long.
+
+---
+
+## 2026-12-12 — What testing in a real shop turned up
+
+Six reports from the client after real use. Four were faults, and three of
+those had been present since the module was built and invisible to the suite
+because every one of them needed a button to be pressed.
+
+### "Add Photo doesn't respond"
+
+The worst of them, because it made the documented workflow impossible.
+
+Module 5 starts with photographs and types the record afterwards. Adding a
+photograph has to save a draft to hang the images on; the draft save required
+a title; the title rule failed; and the resulting message rendered on step 2
+of a three-step wizard while the person was looking at step 1. The button did
+nothing at all and explained nothing.
+
+Fixed in two places, because either alone would leave the trap set:
+
+- A draft is allowed to be incomplete, which is what a draft is. The title
+  rule moved to where Module 5 always said it belonged — `submitForReview()`,
+  which refuses an incomplete record server-side. An untitled draft stores an
+  empty title (the column is NOT NULL) and still cannot reach review.
+- The intake form now shows every validation message regardless of which step
+  raised it. A wizard sharing one error bag across three steps will do this
+  again otherwise.
+
+### Receipts never arrived
+
+Three causes stacked up, which is why it looked total:
+
+- The web checkout never sent one. Only the register did. Every online
+  customer completed a purchase and heard nothing.
+- The register sent inline, so a slow mail server held up the counter and a
+  failing one could throw after the card had been charged.
+- Mail has never actually been configured on the server.
+
+There is now one `ReceiptSender` used by both channels. It queues, it never
+throws into a finished sale, and it records both success and failure in the
+audit trail. The deployment guide gained a section on proving mail works,
+because "the queue accepted it" and "the customer got it" are different
+claims.
+
+**Text receipts were not built.** SMS needs a provider, an account and a cost
+per message. It is a decision, not an afternoon.
+
+### Addresses existed and nobody could reach them
+
+Captured at checkout into `customers.address`, then: no field anywhere in the
+admin screens, and no way for the customer to edit what they had typed. Three
+surfaces each knew a different amount about the same record, which is what a
+JSON column with no shared definition gets you.
+
+`App\Support\PostalAddress` now owns the keys, the validation and how it
+reads on a page. Admin can see and edit it, the customer can correct their
+own, and `admin/orders/{order}/shipping-label` prints it on 4x6 stock.
+
+That label is deliberately **not** carrier postage — it carries no tracking
+and buys no service, and it says so on its face. Printing something that
+looks like postage and is not gets refused at a counter. Real carrier
+integration needs an account and a decision about which carrier.
+
+### A customer could have been logged as a member of staff
+
+Found while testing the address work. `AuditLogger` resolved its actor with a
+bare `Auth::id()`, which answers for whichever guard is current. Customers
+authenticate on their own guard, and `audit_logs.user_id` is a foreign key
+into `users` — so a customer's action could be attributed to whichever staff
+member happened to share their id.
+
+It now asks the staff guard by name and checks that what comes back is really
+a `User`. A customer's own action is recorded against the record with no
+actor, which is accurate: no member of staff did it.
+
+### The clock was never plugged in
+
+`general.timezone` was defined in Module 1 and read by nothing, so everything
+rendered in UTC — a late afternoon sale in California appeared on the next
+day's figures.
+
+The application now runs on the shop's clock rather than UTC, because nearly
+every number it produces is bounded by a business day: the takings, the
+commission periods, the return window. Those break where the shop closes.
+
+### Staffing a shop
+
+Six roles were seeded in Module 8 and there was no screen that could put
+anybody in one, so the only account that could exist was the Super Admin made
+from the command line. The role model was real and completely unreachable.
+
+`Staff` adds, edits and retires people and assigns a role and a location.
+Two safeguards are built in rather than left to care: nobody can retire their
+own account or demote themselves out of managing people, and only a Super
+Admin can create another Super Admin — `manage-users` staffs a shop, it is
+not a route to promoting yourself. Retiring keeps the person, because their
+name is on orders and approvals that have to make sense for seven years.
+
+A new permission means a release that adds one must re-run the role seeder or
+the screen is unreachable for everybody. That is now in the deployment guide.
+
+### Bracelets, cufflinks, and not guessing
+
+The request was to remove "Bracelet" and use only "Cufflinks". Bracelets is a
+seeded category with its own required-field rule and stock against it;
+cufflinks existed in the rate tables but was not a category at all. Deleting
+bracelets from a jeweller's system on that reading would have been a guess
+with consequences.
+
+So categories became editable instead (rule 3.1 — they were frozen in a
+seeder, which was always wrong). Retiring keeps every piece already
+catalogued and stops the category being offered on new ones. Cufflinks is
+seeded. Whether bracelets goes is now the client's decision to make in a
+form, which is where it belonged.
+
+### Worker classification
+
+The request was for independent contractors and subcontractors "so I would
+not have to pay employee tax".
+
+`staff_commission_assignments` now records the classification and the basis
+for it, and payroll export carries both the classification and the tax form,
+matched to the agreement in force on the date earned — somebody who changed
+status in March must not have January reported under the new arrangement.
+
+**The default is employee, deliberately.** California's ABC test presumes
+employment and the engager has to establish all three limbs; a salesperson
+selling a jeweller's stock on the jeweller's floor fails the second before
+anyone reaches the others. A field defaulting the other way would be software
+quietly recommending a classification, and misclassification carries back
+taxes, penalties and personal liability. This records a determination made by
+an accountant or employment counsel. It cannot make one.
+
+§221 is untouched: nothing here deducts from a commission. A reduction still
+goes through the override system, reasoned, approved and logged.
+
+### Wording
+
+"Bag" is now "Cart" throughout, including the route and the component, since
+the URL is as visible as the button.

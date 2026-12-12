@@ -14,8 +14,8 @@
             <a href="{{ route('shop.account') }}" wire:navigate class="hover:text-gold">
                 {{ auth('customer')->check() ? auth('customer')->user()->name : 'Account' }}
             </a>
-            <a href="{{ route('shop.bag') }}" wire:navigate class="flex items-center gap-7 hover:text-gold">
-                Bag
+            <a href="{{ route('shop.cart') }}" wire:navigate class="flex items-center gap-7 hover:text-gold">
+                Cart
                 @if ($bagCount > 0)
                     <span class="rounded-surface bg-navy px-6 py-1 text-tiny font-bold text-ivory">{{ $bagCount }}</span>
                 @endif

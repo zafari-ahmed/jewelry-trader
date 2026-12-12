@@ -32,7 +32,7 @@ Route::get('/', function () {
 })->name('shop.home');
 Route::get('/collection', Shop\Catalog::class)->name('shop.catalog');
 Route::get('/piece/{product}', Shop\ProductDetail::class)->name('shop.product');
-Route::get('/bag', Shop\Bag::class)->name('shop.bag');
+Route::get('/cart', Shop\Cart::class)->name('shop.cart');
 Route::get('/checkout', Shop\Checkout::class)->name('shop.checkout');
 Route::get('/account', Shop\Account::class)->name('shop.account');
 Route::get('/order/{order:order_number}', function (\App\Models\Order $order) {
@@ -88,10 +88,44 @@ Route::middleware('auth')->prefix('admin')->name('admin.')->group(function () {
     Route::get('/inventory/{product}/quality', \App\Livewire\Quality\GaugePage::class)->middleware('permission:view-products')->name('inventory.quality');
     Route::get('/customers', Customers\CustomerList::class)->middleware('permission:view-customers')->name('customers');
     Route::get('/orders', Orders\OrderList::class)->middleware('permission:view-orders')->name('orders');
+
+    /*
+     * A printable address label for a web order.
+     *
+     * Not carrier postage: it carries no tracking and buys no service. It
+     * puts the delivery address on 4x6 stock so a packed piece can go out
+     * without anybody copying an address by hand off a screen.
+     */
+    Route::get('/orders/{order}/shipping-label', function (\App\Models\Order $order) {
+        abort_unless(auth()->user()->can('view', $order), 403);
+
+        $order->load(['items', 'customer', 'location']);
+
+        $to = \App\Support\PostalAddress::fromArray($order->customer?->address);
+
+        abort_if($to->isEmpty(), 404, 'This order has no delivery address on file.');
+
+        $from = $order->location;
+
+        return view('orders.shipping-label', [
+            'order' => $order,
+            'to' => ['name' => $order->customer?->name ?? 'Customer', 'lines' => $to->lines()],
+            'from' => [
+                'name' => \App\Models\Setting::get('general.company_name', 'Jewelry Trader'),
+                'lines' => \App\Support\PostalAddress::fromArray([
+                    'street' => $from?->street,
+                    'city' => $from?->city,
+                    'state' => $from?->state,
+                    'postal_code' => $from?->postal_code,
+                ])->lines(),
+            ],
+        ]);
+    })->middleware('permission:view-orders')->name('orders.shipping-label');
     Route::get('/review', Inventory\ReviewQueue::class)->middleware('permission:view-products')->name('review');
     Route::get('/override', \App\Livewire\Admin\OverridesAndLocks::class)->middleware('permission:request-override')->name('override');
     Route::get('/commission', \App\Livewire\Admin\CommissionReport::class)->middleware('permission:view-own-commission')->name('commission');
     Route::get('/audit', \App\Livewire\Admin\AuditLogViewer::class)->middleware('permission:view-audit-log')->name('audit');
+    Route::get('/staff', \App\Livewire\Admin\StaffList::class)->middleware('permission:manage-users')->name('staff');
     Route::get('/roles', \App\Livewire\Admin\RolesPermissions::class)->middleware('permission:manage-roles')->name('roles');
 
     // Internal reference material. Deliberately not under settings: an

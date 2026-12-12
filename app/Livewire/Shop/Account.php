@@ -4,6 +4,7 @@ namespace App\Livewire\Shop;
 
 use App\Models\Customer;
 use App\Models\Order;
+use App\Support\PostalAddress;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
@@ -24,6 +25,65 @@ class Account extends Component
     public array $form = ['email' => '', 'password' => '', 'name' => '', 'password_confirmation' => ''];
 
     public ?string $error = null;
+
+    public ?string $saved = null;
+
+    /**
+     * Their own delivery address.
+     *
+     * It was being captured at checkout and then shown back read-only, so a
+     * customer who moved had no way to correct it and no way to tell anyone.
+     */
+    public array $address = ['street' => '', 'city' => '', 'state' => '', 'postal_code' => ''];
+
+    public array $details = ['name' => '', 'phone' => ''];
+
+    public function mount(): void
+    {
+        if ($customer = $this->customer()) {
+            $this->address = PostalAddress::fromArray($customer->address)->toArray();
+            $this->details = ['name' => $customer->name, 'phone' => (string) $customer->phone];
+        }
+    }
+
+    /**
+     * Save the customer's own name, phone and address.
+     *
+     * Email is deliberately not editable here: it is the account identifier
+     * and the address every receipt goes to, so changing it is a different
+     * conversation with its own verification.
+     */
+    public function saveDetails(): void
+    {
+        $customer = $this->customer();
+
+        if (! $customer) {
+            $this->error = 'Please sign in first.';
+
+            return;
+        }
+
+        $this->reset('error', 'saved');
+
+        $this->validate([
+            'details.name' => ['required', 'string', 'max:255'],
+            'details.phone' => ['nullable', 'string', 'max:32'],
+        ] + PostalAddress::rules('address'), attributes: PostalAddress::names('address') + [
+            'details.name' => 'name',
+            'details.phone' => 'phone',
+        ]);
+
+        $address = PostalAddress::only($this->address);
+
+        $customer->update([
+            'name' => $this->details['name'],
+            'phone' => $this->details['phone'] ?: null,
+            'address' => PostalAddress::fromArray($address)->isEmpty() ? null : $address,
+        ]);
+
+        unset($this->customer);
+        $this->saved = 'Your details have been saved.';
+    }
 
     #[Computed]
     public function customer(): ?Customer

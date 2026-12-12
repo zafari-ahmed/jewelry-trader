@@ -26,6 +26,11 @@ class PayrollExporter
         'status' => 'status',
         'period_end' => 'periodEnd',
         'paid_at' => 'paidAt',
+        // How the person is engaged, as the business has recorded it. A
+        // payroll system needs this to know whether to withhold, and a
+        // contractor's earnings belong on a different return entirely.
+        'worker.classification' => 'workerClassification',
+        'worker.tax_form' => 'workerTaxForm',
     ];
 
     public function headers(): array
@@ -79,9 +84,35 @@ class PayrollExporter
             'status' => $commission->status,
             'periodEnd' => $periodEnd,
             'paidAt' => $commission->paid_at?->toDateString(),
+            'workerClassification' => $this->assignmentFor($commission)?->worker_classification
+                ?? \App\Models\StaffCommissionAssignment::EMPLOYEE,
+            'workerTaxForm' => $this->assignmentFor($commission)?->taxForm() ?? 'W-2',
             // An unmapped source is reported rather than silently blank.
             default => "[unmapped: {$source}]",
         };
+    }
+
+    /**
+     * The agreement in force when this commission was earned.
+     *
+     * Looked up by date rather than taking the person's current agreement:
+     * somebody who changed status in March must not have January's earnings
+     * reported under the new arrangement.
+     */
+    private function assignmentFor(Commission $commission): ?\App\Models\StaffCommissionAssignment
+    {
+        $on = ($commission->calculated_at ?? $commission->created_at)?->toDateString();
+
+        if (! $commission->user_id || ! $on) {
+            return null;
+        }
+
+        return \App\Models\StaffCommissionAssignment::query()
+            ->where('user_id', $commission->user_id)
+            ->whereDate('effective_from', '<=', $on)
+            ->where(fn ($q) => $q->whereNull('effective_to')->orWhereDate('effective_to', '>=', $on))
+            ->orderByDesc('effective_from')
+            ->first();
     }
 
     private function mapping(): array

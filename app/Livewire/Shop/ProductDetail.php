@@ -29,7 +29,7 @@ class ProductDetail extends Component
         $added = app(StorefrontCart::class)->add($this->product);
 
         $this->flash = $added
-            ? 'Added to your bag.'
+            ? 'Added to your cart.'
             : 'Sorry — this piece has just been sold.';
 
         $this->dispatch('cart-updated');

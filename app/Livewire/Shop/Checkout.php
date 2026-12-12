@@ -81,7 +81,7 @@ class Checkout extends Component
         $this->reset('error');
 
         if ($this->cart->isEmpty()) {
-            $this->error = 'Your bag is empty.';
+            $this->error = 'Your cart is empty.';
 
             return;
         }
@@ -168,6 +168,11 @@ class Checkout extends Component
         }
 
         $this->cart->clear();
+
+        // An online customer has no counter to be handed a receipt across,
+        // so this is the only one they get. Queued, and a failure here never
+        // undoes a paid order.
+        app(\App\Services\Orders\ReceiptSender::class)->send($order->fresh('customer'));
 
         // Lets a guest see their confirmation once without an account.
         session()->put('shop.just_ordered', $order->order_number);

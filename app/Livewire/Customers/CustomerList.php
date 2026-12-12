@@ -3,6 +3,7 @@
 namespace App\Livewire\Customers;
 
 use App\Models\Customer;
+use App\Support\PostalAddress;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Url;
 use App\Livewire\Concerns\NamesFieldsInMessages;
@@ -21,6 +22,12 @@ class CustomerList extends Component
 
     public array $form = ['name' => '', 'email' => '', 'phone' => '', 'notes' => ''];
 
+    /**
+     * Kept beside the form rather than inside it, because it is stored as
+     * one JSON column and read back as four fields.
+     */
+    public array $address = ['street' => '', 'city' => '', 'state' => '', 'postal_code' => ''];
+
     public function mount(): void
     {
         Gate::authorize('viewAny', Customer::class);
@@ -33,11 +40,12 @@ class CustomerList extends Component
 
         $this->editingId = $customer->id;
         $this->form = $customer->only(['name', 'email', 'phone', 'notes']);
+        $this->address = PostalAddress::fromArray($customer->address)->toArray();
     }
 
     public function cancel(): void
     {
-        $this->reset(['editingId', 'form']);
+        $this->reset(['editingId', 'form', 'address']);
     }
 
     public function save(): void
@@ -46,12 +54,20 @@ class CustomerList extends Component
 
         $customer ? Gate::authorize('update', $customer) : Gate::authorize('create', Customer::class);
 
-        $data = $this->validate([
+        $this->validate([
             'form.name' => ['required', 'string', 'max:255'],
             'form.email' => ['nullable', 'email', 'max:255', 'unique:customers,email'.($this->editingId ? ','.$this->editingId : '')],
             'form.phone' => ['nullable', 'string', 'max:32'],
             'form.notes' => ['nullable', 'string'],
-        ])['form'];
+        ] + PostalAddress::rules('address'), attributes: PostalAddress::names('address'));
+
+        $address = PostalAddress::only($this->address);
+
+        $data = $this->form + [
+            // An address nobody filled in is stored as nothing, not as four
+            // empty strings pretending to be a record.
+            'address' => PostalAddress::fromArray($address)->isEmpty() ? null : $address,
+        ];
 
         $customer ? $customer->update($data) : Customer::create($data);
 

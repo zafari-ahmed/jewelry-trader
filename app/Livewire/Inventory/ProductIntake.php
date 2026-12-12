@@ -522,9 +522,19 @@ class ProductIntake extends Component
             ? Gate::authorize('update', $this->product)
             : Gate::authorize('create', Product::class);
 
+        // A draft is allowed to be incomplete — that is what a draft is, and
+        // Module 5 has staff photograph a piece before they type anything
+        // about it. Requiring a title here made the first step of the
+        // documented workflow impossible: "Add photos" calls through to this
+        // method, the title rule failed, and the message rendered on a step
+        // of the wizard the person could not see. The button did nothing at
+        // all, with no explanation.
+        //
+        // The red fields, title among them, are enforced server-side where
+        // they belong: submitForReview() refuses an incomplete record.
         $this->validate([
             'values.sku' => ['required', 'string', 'max:64', 'unique:products,sku'.($this->product?->id ? ','.$this->product->id : '')],
-            'values.title' => ['required', 'string', 'max:255'],
+            'values.title' => ['nullable', 'string', 'max:255'],
             'values.weight_grams' => ['nullable', 'numeric', 'min:0'],
             'values.labor_cost' => ['nullable', 'numeric', 'min:0'],
             'values.material_cost' => ['nullable', 'numeric', 'min:0'],

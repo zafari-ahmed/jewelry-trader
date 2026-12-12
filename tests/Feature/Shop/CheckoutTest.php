@@ -265,7 +265,7 @@ class CheckoutTest extends TestCase
 
         Livewire::test(ProductDetail::class, ['product' => $product])
             ->call('addToCart')
-            ->assertSee('Added to your bag');
+            ->assertSee('Added to your cart');
 
         $this->assertSame(1, app(StorefrontCart::class)->count());
     }

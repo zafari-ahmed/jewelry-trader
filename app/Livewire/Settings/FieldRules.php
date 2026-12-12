@@ -29,6 +29,79 @@ class FieldRules extends Component
 
     public ?string $flash = null;
 
+    /**
+     * Categories, managed here rather than seeded and frozen.
+     *
+     * They were a seeded list with no way to change them, so a dealer who
+     * does not sell bracelets but does sell cufflinks had to ask for a
+     * deploy. Categories drive the required-field rules below, so they
+     * belong on the same page (rule 3.1).
+     */
+    public array $categoryForm = ['name' => '', 'slug' => ''];
+
+    public ?int $editingCategoryId = null;
+
+    public function editCategory(int $id): void
+    {
+        $category = Category::findOrFail($id);
+
+        $this->editingCategoryId = $category->id;
+        $this->categoryForm = ['name' => $category->name, 'slug' => $category->slug];
+    }
+
+    public function cancelCategory(): void
+    {
+        $this->reset(['editingCategoryId', 'categoryForm']);
+    }
+
+    public function saveCategory(): void
+    {
+        Gate::authorize('manage-field-rules');
+
+        $id = $this->editingCategoryId;
+
+        $data = $this->validate([
+            'categoryForm.name' => ['required', 'string', 'max:64'],
+            'categoryForm.slug' => [
+                'required', 'string', 'max:64', 'regex:/^[a-z][a-z0-9-]*$/',
+                'unique:categories,slug'.($id ? ','.$id : ''),
+            ],
+        ], attributes: [
+            'categoryForm.name' => 'category name',
+            'categoryForm.slug' => 'category code',
+        ])['categoryForm'];
+
+        if ($id) {
+            Category::findOrFail($id)->update($data);
+        } else {
+            Category::create($data + [
+                'is_active' => true,
+                'sort_order' => (int) Category::max('sort_order') + 1,
+            ]);
+        }
+
+        $this->cancelCategory();
+        $this->flash = 'Categories updated.';
+    }
+
+    /**
+     * Retire a category rather than delete it.
+     *
+     * Pieces already catalogued under it keep their record, and its field
+     * rules survive in case it comes back. It simply stops being offered.
+     */
+    public function toggleCategory(int $id): void
+    {
+        Gate::authorize('manage-field-rules');
+
+        $category = Category::findOrFail($id);
+        $category->update(['is_active' => ! $category->is_active]);
+
+        $this->flash = $category->is_active
+            ? "{$category->name} is offered again."
+            : "{$category->name} is retired — existing pieces keep it, new ones cannot choose it.";
+    }
+
     public function mount(): void
     {
         Gate::authorize('manage-settings');
@@ -100,6 +173,8 @@ class FieldRules extends Component
 
         return view('livewire.settings.field-rules', [
             'categories' => Category::query()->active()->orderBy('sort_order')->get(),
+            // Retired ones are listed too, so they can be brought back.
+            'allCategories' => Category::query()->orderBy('sort_order')->get(),
             // What the intake form will actually show for the chosen category.
             'effective' => $resolver->rulesFor($this->category ?: null),
             'rules' => FieldColorRule::query()->orderBy('sort_order')->get(),

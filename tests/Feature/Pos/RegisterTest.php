@@ -244,7 +244,11 @@ class RegisterTest extends TestCase
             ->call('emailReceipt')
             ->assertSet('emailed', true);
 
-        Mail::assertSent(\App\Mail\ReceiptMail::class);
+        // Queued, not sent inline. A counter should never wait on a mail
+        // server, and a mail server that is down must not be able to throw
+        // into a sale that is already paid for.
+        Mail::assertNothingSent();
+        Mail::assertQueued(\App\Mail\ReceiptMail::class);
         $this->assertDatabaseHas('customers', ['email' => 'a.delacroix@example.com']);
     }
 

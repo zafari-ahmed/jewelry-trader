@@ -39,16 +39,64 @@
                 @endif
             </x-ui.card>
 
-            <x-ui.card title="Saved address">
-                @if ($customer->address)
-                    <div class="text-body-sm leading-prose">
-                        {{ $customer->name }}<br />
-                        {{ $customer->address['street'] ?? '' }}<br />
-                        {{ collect([$customer->address['city'] ?? null, $customer->address['state'] ?? null, $customer->address['postal_code'] ?? null])->filter()->implode(', ') }}
-                    </div>
-                @else
-                    <div class="text-body-sm text-muted">No address saved yet — one is kept from your next order.</div>
+            <x-ui.card title="Your details">
+                @if ($saved)
+                    <div class="mb-14 rounded-surface border border-status-valid bg-status-valid-badge px-16 py-10 text-body-sm text-status-valid">{{ $saved }}</div>
                 @endif
+                @if ($errors->any())
+                    <div class="mb-14 rounded-surface border border-status-required bg-status-required-badge px-16 py-10 text-body-sm text-status-required">
+                        <ul class="flex list-disc flex-col gap-3 pl-16">
+                            @foreach ($errors->all() as $message)
+                                <li>{{ $message }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+
+                <form wire:submit="saveDetails" class="flex flex-col gap-14">
+                    <div class="grid gap-14 sm:grid-cols-2">
+                        <div>
+                            <label class="mb-5 block text-label font-semibold">Name</label>
+                            <x-ui.input wire:model="details.name" :status="$errors->has('details.name') ? 'red' : null" />
+                        </div>
+                        <div>
+                            <label class="mb-5 block text-label font-semibold">Phone</label>
+                            <x-ui.input wire:model="details.phone" :status="$errors->has('details.phone') ? 'red' : null" />
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="mb-5 block text-label font-semibold">Email</label>
+                        <x-ui.input value="{{ $customer->email }}" disabled />
+                        <div class="mt-4 text-caption text-muted">Your receipts go here. Contact us to change it.</div>
+                    </div>
+
+                    <div class="border-t border-rule pt-14">
+                        <x-ui.eyebrow class="mb-8">Delivery address</x-ui.eyebrow>
+
+                        <label class="mb-5 block text-label font-semibold">Street</label>
+                        <x-ui.input wire:model="address.street" :status="$errors->has('address.street') ? 'red' : null" />
+
+                        <div class="mt-12 grid gap-12 sm:grid-cols-3">
+                            <div>
+                                <label class="mb-5 block text-label font-semibold">City</label>
+                                <x-ui.input wire:model="address.city" :status="$errors->has('address.city') ? 'red' : null" />
+                            </div>
+                            <div>
+                                <label class="mb-5 block text-label font-semibold">State</label>
+                                <x-ui.input wire:model="address.state" placeholder="CA" :status="$errors->has('address.state') ? 'red' : null" />
+                            </div>
+                            <div>
+                                <label class="mb-5 block text-label font-semibold">Postcode</label>
+                                <x-ui.input wire:model="address.postal_code" :status="$errors->has('address.postal_code') ? 'red' : null" />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <x-ui.button type="submit" variant="primary">Save details</x-ui.button>
+                    </div>
+                </form>
             </x-ui.card>
         </div>
     @else

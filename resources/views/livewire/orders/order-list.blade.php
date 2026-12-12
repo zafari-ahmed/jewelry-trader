@@ -40,7 +40,19 @@
                         <div class="font-mono text-caption-lg font-semibold">{{ $order->order_number }}</div>
                         <div class="mt-3 text-caption text-muted">{{ $order->created_at?->format('M j, Y g:i A') }}</div>
                     </div>
-                    <div>{{ $order->customer?->name ?? 'Walk-in' }}</div>
+                    <div>
+                        {{ $order->customer?->name ?? 'Walk-in' }}
+                        {{-- A web order needs packing and posting, so the
+                             address and its label belong where the order is. --}}
+                        @php($postal = \App\Support\PostalAddress::fromArray($order->customer?->address))
+                        @unless ($postal->isEmpty())
+                            <div class="mt-3 text-caption text-muted">{{ $postal->singleLine() }}</div>
+                            @if ($order->channel === 'web')
+                                <a href="{{ route('admin.orders.shipping-label', $order) }}" target="_blank" rel="noopener"
+                                    class="mt-4 inline-block text-caption text-gold-ink hover:underline">Print shipping label</a>
+                            @endif
+                        @endunless
+                    </div>
                     <div>{{ $order->location?->name }}</div>
                     <div class="text-caption-lg uppercase tracking-badge text-muted">{{ $order->channel }}</div>
                     <div>

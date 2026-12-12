@@ -129,6 +129,11 @@ class RolesAndPermissionsSeeder extends Seeder
             // Module 8 — security
             'view-audit-log',
             'manage-roles',
+            // Creating a colleague and giving them a role. Separate from
+            // manage-roles: deciding what a role may do and deciding who
+            // holds it are different powers, and plenty of businesses want
+            // a manager to do the second without the first.
+            'manage-users',
             'manage-mfa-settings',
 
             // Module 9 — overrides and locks

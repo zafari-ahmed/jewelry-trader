@@ -43,10 +43,31 @@ class AuditLogger
         return $this->write($action, $category, null, null, [], $context);
     }
 
+    /**
+     * The staff member responsible, or nobody.
+     *
+     * `audit_logs.user_id` is a foreign key into `users`, so it may only
+     * ever hold a member of staff. Customers authenticate on their own
+     * guard, and a bare Auth::id() resolves against whichever guard is
+     * current — so a customer editing their own address could be recorded
+     * as whichever staff member happened to share their id.
+     *
+     * Asking the staff guard by name, and checking what comes back really
+     * is a User, makes that impossible rather than unlikely. A customer's
+     * own action is logged against the record with no actor, which is
+     * accurate: no member of staff did it.
+     */
+    private function staffActorId(): ?int
+    {
+        $actor = Auth::guard('web')->user();
+
+        return $actor instanceof \App\Models\User ? $actor->getKey() : null;
+    }
+
     private function write(string $action, string $category, ?string $auditableType, ?int $auditableId, array $old, array $new): AuditLog
     {
         return AuditLog::create([
-            'user_id' => Auth::id(),
+            'user_id' => $this->staffActorId(),
             'action' => $action,
             'category' => $category,
             'auditable_type' => $auditableType,

@@ -82,8 +82,8 @@
             </div>
 
             <div class="mt-20 flex flex-wrap items-center gap-9">
-                <x-ui.button wire:click="addToCart" variant="primary" size="lg">Add to bag</x-ui.button>
-                <a href="{{ route('shop.bag') }}" wire:navigate class="text-meta text-muted hover:text-gold">View bag</a>
+                <x-ui.button wire:click="addToCart" variant="primary" size="lg">Add to cart</x-ui.button>
+                <a href="{{ route('shop.cart') }}" wire:navigate class="text-meta text-muted hover:text-gold">View cart</a>
             </div>
 
             @if ($flash)

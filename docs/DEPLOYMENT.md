@@ -259,6 +259,29 @@ MAIL_FROM_NAME="Jewelry Trader"
 `APP_DEBUG=false` is not optional. With it on, any error page shows database
 credentials and file paths to whoever triggered it.
 
+**Mail is not optional either, and it is easy to leave half-done.** Every
+receipt — the register's and the shop's — goes out through these settings. If
+`MAIL_FROM_ADDRESS` is still an example address, or the Mailgun domain has
+not been verified, the queue accepts the message and the customer never hears
+anything. Nothing in the application fails, because the sale is finished by
+then and a receipt is deliberately not allowed to break it.
+
+Check it properly rather than assuming, once the queue worker is running:
+
+```bash
+php artisan tinker --execute="Mail::raw('Receipt path test.', fn(\$m) => \$m->to('you@example.com')->subject('Jewelry Trader test'));"
+```
+
+Then watch the queue actually drain — a message that sits in `jobs` has not
+been sent:
+
+```bash
+php artisan queue:work --once --queue=default
+```
+
+If the mail transport is not ready yet, say so to staff: they will keep
+pressing *Email receipt* and the sale will keep looking fine.
+
 **`.env` holds infrastructure only.** Stripe keys, the AI service key and the
 metals feed key are *not* here — they are entered in the admin panel, stored
 encrypted, and can be rotated without a deployment. If you find yourself
@@ -487,8 +510,15 @@ cd ~/jewelry-trader
 php artisan down
 
 # upload the new release, or: git pull && composer install --no-dev --optimize-autoloader
-# upload the locally built public/build
+
+# UPLOAD public/build. It is gitignored, so git pull never brings it, and a
+# release whose PHP has moved on while its JavaScript has not is the kind of
+# fault that looks like "the button does nothing" rather than like an error.
 # and public/reference, if the reference material has changed
+
+# Roles and permissions are seeded, so a release that adds one needs this
+# or the new screen is unreachable for everybody, the owner included:
+php artisan db:seed --class=RolesAndPermissionsSeeder --force
 
 php artisan migrate --force
 php artisan optimize:clear

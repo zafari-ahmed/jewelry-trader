@@ -28,6 +28,9 @@
         <x-ui.eyebrow tone="navy" class="mt-14 mb-4 pl-12">Reporting</x-ui.eyebrow>
         <x-ui.nav-item :href="route('admin.commission')" :active="$current === 'admin.commission'">Commission Report</x-ui.nav-item>
         <x-ui.nav-item :href="route('admin.audit')" :active="$current === 'admin.audit'">Audit Log</x-ui.nav-item>
+        @can('manage-users')
+            <x-ui.nav-item :href="route('admin.staff')" :active="$current === 'admin.staff'">Staff</x-ui.nav-item>
+        @endcan
         <x-ui.nav-item :href="route('admin.roles')" :active="$current === 'admin.roles'">Roles &amp; Permissions</x-ui.nav-item>
 
         <x-ui.eyebrow tone="navy" class="mt-14 mb-4 pl-12">Phase 2</x-ui.eyebrow>

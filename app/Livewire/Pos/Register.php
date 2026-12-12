@@ -252,13 +252,20 @@ class Register extends Component
     {
         $order = $this->completedOrder;
 
-        if (! $order?->customer?->email) {
+        if (! $order || ! app(\App\Services\Orders\ReceiptSender::class)->canSend($order)) {
             $this->error = 'No customer email is on file for this sale.';
 
             return;
         }
 
-        \Illuminate\Support\Facades\Mail::to($order->customer->email)->send(new \App\Mail\ReceiptMail($order));
+        // Queued through the shared sender: the counter does not wait on a
+        // mail server, and a mail server that is down cannot throw into a
+        // completed sale.
+        if (! app(\App\Services\Orders\ReceiptSender::class)->send($order)) {
+            $this->error = 'The receipt could not be sent. The sale is unaffected.';
+
+            return;
+        }
 
         $this->emailed = true;
     }

@@ -26,6 +26,9 @@ class FieldColorRuleSeeder extends Seeder
             ['name' => 'Brooches', 'slug' => 'brooches', 'sort_order' => 4],
             ['name' => 'Earrings', 'slug' => 'earrings', 'sort_order' => 5],
             ['name' => 'Watches', 'slug' => 'watches', 'sort_order' => 6],
+            // Men's accessories are a line in the rate tables, so the
+            // category they are catalogued under should exist too.
+            ['name' => 'Cufflinks', 'slug' => 'cufflinks', 'sort_order' => 7],
         ];
 
         foreach ($categories as $category) {

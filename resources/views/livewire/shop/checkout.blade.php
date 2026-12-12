@@ -7,7 +7,7 @@
 
     @if ($this->cart->isEmpty())
         <div class="mt-22">
-            <x-ui.empty-state title="Your bag is empty" description="Add a piece before checking out.">
+            <x-ui.empty-state title="Your cart is empty" description="Add a piece before checking out.">
                 <x-ui.button :href="route('shop.catalog')" variant="primary">Browse the collection</x-ui.button>
             </x-ui.empty-state>
         </div>

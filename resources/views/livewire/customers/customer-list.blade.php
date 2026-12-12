@@ -13,7 +13,14 @@
 
                 @foreach ($customers as $customer)
                     <x-ui.table-row :cols="$cols" wire:key="customer-{{ $customer->id }}">
-                        <div class="font-semibold">{{ $customer->name }}</div>
+                        <div>
+                            <div class="font-semibold">{{ $customer->name }}</div>
+                            {{-- Where an order actually has to go, visible without opening the record. --}}
+                            @php($postal = \App\Support\PostalAddress::fromArray($customer->address))
+                            @unless ($postal->isEmpty())
+                                <div class="mt-3 text-caption text-muted">{{ $postal->singleLine() }}</div>
+                            @endunless
+                        </div>
                         <div class="text-caption-lg text-muted">{{ $customer->email ?? '—' }}</div>
                         <div class="text-caption-lg">{{ $customer->phone ?? '—' }}</div>
                         <div>{{ $customer->orders_count }}</div>
@@ -43,6 +50,37 @@
                         @error('form.'.$field)<div class="mt-4 text-caption text-status-required">{{ $message }}</div>@enderror
                     </div>
                 @endforeach
+
+                {{--
+                    The shipping address. Captured at web checkout and, until
+                    now, visible to nobody here — the order could be paid for
+                    and there was no way to read where it had to go.
+                --}}
+                <div class="border-t border-rule pt-15">
+                    <x-ui.eyebrow class="mb-8">Address</x-ui.eyebrow>
+
+                    <label class="mb-5 block text-label font-semibold">Street</label>
+                    <x-ui.input wire:model="address.street" :status="$errors->has('address.street') ? 'red' : null" />
+                    @error('address.street')<div class="mt-4 text-caption text-status-required">{{ $message }}</div>@enderror
+
+                    <div class="mt-12 grid gap-12 sm:grid-cols-3">
+                        <div>
+                            <label class="mb-5 block text-label font-semibold">City</label>
+                            <x-ui.input wire:model="address.city" :status="$errors->has('address.city') ? 'red' : null" />
+                            @error('address.city')<div class="mt-4 text-caption text-status-required">{{ $message }}</div>@enderror
+                        </div>
+                        <div>
+                            <label class="mb-5 block text-label font-semibold">State</label>
+                            <x-ui.input wire:model="address.state" placeholder="CA" :status="$errors->has('address.state') ? 'red' : null" />
+                            @error('address.state')<div class="mt-4 text-caption text-status-required">{{ $message }}</div>@enderror
+                        </div>
+                        <div>
+                            <label class="mb-5 block text-label font-semibold">Postcode</label>
+                            <x-ui.input wire:model="address.postal_code" :status="$errors->has('address.postal_code') ? 'red' : null" />
+                            @error('address.postal_code')<div class="mt-4 text-caption text-status-required">{{ $message }}</div>@enderror
+                        </div>
+                    </div>
+                </div>
 
                 <div>
                     <label class="mb-5 block text-label font-semibold">Notes</label>

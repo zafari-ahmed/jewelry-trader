@@ -7,7 +7,7 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
-class Bag extends Component
+class Cart extends Component
 {
     #[Computed]
     public function cart(): StorefrontCart
@@ -31,6 +31,6 @@ class Bag extends Component
 
     public function render()
     {
-        return view('livewire.shop.bag')->layout('layouts.storefront-livewire', ['title' => 'Your bag']);
+        return view('livewire.shop.cart')->layout('layouts.storefront-livewire', ['title' => 'Your cart']);
     }
 }

@@ -85,6 +85,12 @@ class ProductIntakeService
                 $product->update($columns + ['attributes' => array_filter($extras, fn ($v) => $v !== null && $v !== '')]);
             } else {
                 $product = Product::create($columns + [
+                    // A draft begins before anyone has typed a word about the
+                    // piece — Module 5 starts with photographs. The column is
+                    // NOT NULL, so an untitled draft is stored as an empty
+                    // title rather than being refused outright; the red-field
+                    // rules still stop it reaching review that way.
+                    'title' => $columns['title'] ?? '',
                     'attributes' => array_filter($extras, fn ($v) => $v !== null && $v !== ''),
                     'status' => 'draft',
                     'created_by' => $userId,

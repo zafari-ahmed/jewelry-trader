@@ -1,9 +1,9 @@
 <div class="mx-auto max-w-storefront px-28 py-30">
-    <h1 class="font-serif text-page-title font-semibold tracking-heading">Your bag</h1>
+    <h1 class="font-serif text-page-title font-semibold tracking-heading">Your cart</h1>
 
     @if ($this->cart->isEmpty())
         <div class="mt-22">
-            <x-ui.empty-state title="Your bag is empty" description="Every piece is one of a kind, so nothing is reserved until checkout.">
+            <x-ui.empty-state title="Your cart is empty" description="Every piece is one of a kind, so nothing is reserved until checkout.">
                 <x-ui.button :href="route('shop.catalog')" variant="primary">Browse the collection</x-ui.button>
             </x-ui.empty-state>
         </div>
@@ -11,7 +11,7 @@
         <div class="mt-22 grid gap-26 lg:grid-split">
             <div class="flex flex-col">
                 @foreach ($this->cart->items() as $product)
-                    <div class="flex flex-wrap items-center gap-14 border-b border-rule py-15 first:pt-0" wire:key="bag-{{ $product->id }}">
+                    <div class="flex flex-wrap items-center gap-14 border-b border-rule py-15 first:pt-0" wire:key="cart-{{ $product->id }}">
                         @if ($product->primaryImage)
                             <img src="{{ Storage::url($product->primaryImage->file_path) }}" alt="{{ $product->title }}" class="size-62 shrink-0 rounded-surface border border-border-card object-cover" />
                         @else
