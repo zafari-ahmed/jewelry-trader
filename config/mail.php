@@ -49,6 +49,21 @@ return [
             'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
         ],
 
+        /*
+         * Mailgun.
+         *
+         * Laravel stopped shipping this mailer by default once the transport
+         * moved to its own package, so installing symfony/mailgun-mailer is
+         * only half of it: without an entry here, MAIL_MAILER=mailgun fails
+         * with "Mailer [mailgun] is not defined" and no receipt is ever sent.
+         *
+         * Credentials live in config/services.php, read from .env.
+         */
+        'mailgun' => [
+            'transport' => 'mailgun',
+            // 'client' => ['timeout' => 5],
+        ],
+
         'ses' => [
             'transport' => 'ses',
         ],

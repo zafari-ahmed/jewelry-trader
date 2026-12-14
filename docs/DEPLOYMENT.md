@@ -259,6 +259,66 @@ MAIL_FROM_NAME="Jewelry Trader"
 `APP_DEBUG=false` is not optional. With it on, any error page shows database
 credentials and file paths to whoever triggered it.
 
+### Mailgun
+
+Two values, both from the Mailgun dashboard, both in `.env` on the server —
+never in the settings table, and never pasted into a chat window or a ticket.
+
+```
+MAIL_MAILER=mailgun
+MAILGUN_DOMAIN=mg.yourdomain.com
+MAILGUN_SECRET=<the Private API key>
+MAILGUN_ENDPOINT=api.mailgun.net
+
+MAIL_FROM_ADDRESS=receipts@mg.yourdomain.com
+MAIL_FROM_NAME="Jewelry Trader"
+```
+
+- **`MAILGUN_DOMAIN`** is the sending domain exactly as Mailgun lists it,
+  usually `mg.` plus your own domain. Not your website address.
+- **`MAILGUN_SECRET`** is the **Private API key**, which begins `key-`. The
+  public validation key will not send anything.
+- **`MAILGUN_ENDPOINT`** must become `api.eu.mailgun.net` if the account was
+  created in the EU region. A US endpoint on an EU account authenticates and
+  then delivers nothing.
+- **`MAIL_FROM_ADDRESS` must be on the Mailgun domain.** This is the one that
+  bites: a from address on an unverified domain is accepted by the API and
+  then dropped or spam-foldered, so everything looks fine from here and no
+  receipt ever arrives.
+
+If you would rather use SMTP — some hosts block outbound API calls — Mailgun
+gives SMTP credentials for the same domain:
+
+```
+MAIL_MAILER=smtp
+MAIL_HOST=smtp.mailgun.org
+MAIL_PORT=587
+MAIL_USERNAME=postmaster@mg.yourdomain.com
+MAIL_PASSWORD=<the SMTP password, not the API key>
+MAIL_SCHEME=tls
+```
+
+Then check it, which prints no secrets:
+
+```bash
+php artisan config:clear && php artisan mail:verify
+```
+
+and send one for real:
+
+```bash
+php artisan mail:verify --to=you@example.com
+```
+
+**Receipts are queued**, so mail can be perfectly configured and still
+deliver nothing if the queue worker cron in section 8 is not running. A
+growing `Jobs waiting` count in `mail:verify` is that fault and nothing else.
+To prove the whole path end to end, including the queue:
+
+```bash
+php artisan mail:verify --to=you@example.com --drain
+```
+
 **Mail is not optional either, and it is easy to leave half-done.** Every
 receipt — the register's and the shop's — goes out through these settings. If
 `MAIL_FROM_ADDRESS` is still an example address, or the Mailgun domain has

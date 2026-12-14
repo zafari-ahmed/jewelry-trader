@@ -1067,3 +1067,61 @@ goes through the override system, reasoned, approved and logged.
 
 "Bag" is now "Cart" throughout, including the route and the component, since
 the URL is as visible as the button.
+
+---
+
+## 2026-12-14 — Mailgun was installed and not wired up
+
+The client has a Mailgun account, so receipts should have been a matter of
+pasting two values. They were not: mail was broken in two places at once,
+and neither announced itself.
+
+**`config/mail.php` had no `mailgun` mailer.** Laravel stopped shipping one
+when the transport moved to its own package, so `MAIL_MAILER=mailgun` — which
+is what `.env` has said since the beginning — failed with "Mailer [mailgun]
+is not defined".
+
+**`config/services.php` had no `mailgun` credentials block**, so the domain
+and key resolved to null even once the mailer existed.
+
+`symfony/mailgun-mailer` was in `composer.json` the whole time, which is why
+this looked done. Installing the transport is half of it.
+
+Both are now present, with a test that builds the transport rather than
+merely asserting the config keys exist — the failure mode here is "the
+customer never got a receipt", not an exception anybody sees.
+
+### `mail:verify`
+
+"No receipt arrived" has four causes that are indistinguishable from the shop
+floor: the transport is misconfigured, the from address is not on a verified
+domain, the queue worker is not running, or the provider accepted the message
+and then refused to deliver it. The command walks the first three in order and
+names which one is wrong. For the fourth it says plainly that the answer is in
+the provider's logs rather than pretending to know.
+
+It never prints a secret. It reports presence and length, which distinguishes
+"empty" from "pasted with a trailing newline" without putting a key into a
+terminal history — and a trailing newline on a pasted key is a real failure
+that otherwise takes an hour to find.
+
+Two traps it checks for specifically, because both authenticate successfully
+and then deliver nothing:
+
+- **A from address off the sending domain.** Mailgun accepts the API call and
+  drops or spam-folders the message.
+- **A US endpoint on an EU account.** Same shape of failure.
+
+### The queue is part of the mail path now
+
+Receipts are queued, so a perfect mail configuration still delivers nothing
+if the queue worker cron is not running. That is a different fault with an
+identical symptom, so `mail:verify` reports the depth of the jobs table and
+`--drain` proves the whole path end to end.
+
+### Credentials
+
+Mail transport stays in `.env`, which is where CLAUDE.md rule 3.1 puts it:
+infrastructure, with no business reason to change it from a form. It is not a
+settings-table value, and it is not something to send through a chat window
+or a ticket.
