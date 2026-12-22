@@ -201,28 +201,31 @@ because the code that marks an order paid has always written one. It may be
 a single old order from early testing. I would rather tell you that than
 claim it is closed.
 
-## Phase 2
+## Phase 2 — one thing first
 
-I'd like to finish three Phase 1 things first, and I think you'll agree once
-you see the list:
+There is a single item I would like to close before we start, and it is the
+one that matters most of all of them.
 
-1. **No card payment has ever gone through Stripe.** Every sale so far has
-   been cash. Until one real test card goes through end to end, we do not
-   actually know that part works — and it is the part that takes your money.
-2. **Two-factor is still switched off on your account.** It needs to go back
-   on before real inventory and real customers are in there.
-3. **The connection problem**, if it turns out to be your site rather than
-   the networks those people were on.
+**No card payment has ever gone through Stripe.** Every sale in the system so
+far has been cash. The card path is written and tested against our own test
+suite, but it has never once spoken to a real Stripe account — and that is
+the part of the system that takes your money.
 
-Receipts have come off this list since I started writing — they now work and
-have been tested end to end.
+What I need is your Stripe account connected with **test mode on**. Then I run
+a card sale, a refund and a split payment end to end against it, and we both
+watch them appear in your Stripe dashboard. That is maybe half an hour,
+most of it you pasting three keys into Settings → Payments.
 
-None of these is a big piece of work. They are mostly configuration and half
-an hour of checking together. But every one of them would look like a Phase 2
-bug if we left it, and we would waste a day discovering it was not.
+I am not asking for live keys and nothing touches real money. Test mode uses
+Stripe's own test card numbers, and the system refuses to run the
+verification at all unless test mode is on — I built that guard in
+deliberately so it can never be pointed at live keys by accident.
 
-Give me the go-ahead and I'll do them in one pass, then Phase 2 starts on
-solid ground.
+Once a test card goes through, Phase 1 is genuinely finished rather than
+mostly finished, and Phase 2 starts on something we have both seen work.
+
+Receipts came off this list while I was writing it — they now work and have
+been tested end to end.
 
 ## Payment
 
@@ -246,6 +249,7 @@ Zafar
    with wifi switched off? That answers it in a minute.
 5. **Your accountant on the contractor question**, before anyone is set that
    way in the system.
+6. **Your Stripe test keys**, so we can prove the card path works.
 
 One housekeeping note: your location records have no street addresses yet, so
 the return address on a shipping label is blank apart from the company name.
