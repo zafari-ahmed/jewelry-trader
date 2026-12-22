@@ -25,3 +25,7 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Client correspondence. Drafts are written here for convenience and read
+# locally; they are not part of the codebase and should not be committed.
+/docs/email-draft-*.md
