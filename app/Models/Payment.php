@@ -34,6 +34,18 @@ class Payment extends Model
         return ['raw_response'];
     }
 
+    /**
+     * The sale this payment settled.
+     *
+     * Order has always known its payments; the reverse was missing, which
+     * made "find money taken against an order that never completed" harder
+     * to ask than it should be.
+     */
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class);
+    }
+
     public function splits(): HasMany
     {
         return $this->hasMany(PaymentSplit::class);

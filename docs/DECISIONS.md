@@ -1183,3 +1183,82 @@ should leave a trail.
 The root cause of the null on the live database is still unknown;
 `markPaid()` has always set it. Possibly an order predating that code.
 Worth watching rather than assuming it is closed.
+
+---
+
+## 2026-12-22 — Money taken for a piece that was in another shop
+
+A $7,409.40 cash sale on the live system, succeeded, sitting against an
+order still reading `pending` a fortnight later. Three pieces rung up at the
+Michigan register; not one of them was at Michigan.
+
+Found by chasing a dangling comma on a receipt. The receipt was the only
+visible symptom of any of this.
+
+### Two gates asking different questions
+
+`Product::isAvailableForSale()` asked *is there stock anywhere*.
+`OrderService::lockStockFor()` asked *is there stock at this register*.
+
+A piece in another branch passed the first and failed the second, by which
+point the customer had paid. `PosSaleService::complete()` ran its three
+steps — create the order, take the money, mark it paid — as three separate
+commits, so when the third threw, the first two stood.
+
+### What it cost, all at once
+
+- The customer paid and the order read unpaid.
+- `paid_at` stayed null, so the sale could never be returned or exchanged.
+- Stock never flipped, so the pieces were **still listed for sale** and
+  could be sold a second time.
+- No commission was calculated, so the salesperson was not paid for it.
+
+Module 4 is explicit that the flip to sold happens inside the same
+transaction as the payment and the status change, and there is a
+concurrency test guarding sold-once. It passed throughout, because it only
+ever exercises the path where `markPaid` succeeds.
+
+### The fix, and the fix that was tempting and wrong
+
+Wrapping all three steps in one transaction is the obvious move and it is
+wrong: a card charge cannot be rolled back by a database rollback, so for
+card sales it would discard the payment *record* while the money stayed
+gone. Strictly worse than the bug.
+
+What is there instead:
+
+- **The register asks the right question.** `isAvailableForSale()` takes a
+  location, and the till passes its own. A piece elsewhere is refused at the
+  cart with a message naming the branch it is in, so the cashier knows to
+  transfer it rather than that something unspecified went wrong.
+- **Nothing is charged before every line is checked** at the sale's own
+  location. `markPaid` is still the real guarantee — it re-checks under row
+  locks, which is what holds sold-once against two tills at once — but the
+  foreseeable refusals are caught before the customer pays.
+- **A post-payment failure is never silent.** If `markPaid` still throws
+  after money has changed hands, it is logged critical, written to the audit
+  trail as `order.payment_unsettled`, and the cashier is told the amount,
+  the order number and that it needs refunding or settling.
+
+### Finding what the old behaviour left behind
+
+`orders:unsettled` lists successful payments against orders that never
+completed, with the total, and says for each line whether it could be
+settled here or which branch holds the piece.
+
+It reports and does not repair. Settling one means deciding whether the
+customer keeps the goods or gets their money back, and that is a person's
+judgement, not a flag.
+
+### Checked by breaking it
+
+The pre-flight was removed and the tests re-run to confirm they fail — one
+of them reproducing the live state exactly, an order left pending with a
+succeeded payment against it. A test for this that passes either way would
+be worth nothing.
+
+### Still open
+
+Every piece on that order has stock rows at two locations, one sold and one
+in stock. One-of-a-kind pieces should not be in two places. Not chased yet,
+and not safe to repair blind.

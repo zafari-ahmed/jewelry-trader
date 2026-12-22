@@ -149,11 +149,38 @@ class Product extends Model
         return $pricing?->promo_price_cents ?: $pricing?->retail_price_cents;
     }
 
-    public function isAvailableForSale(): bool
+    /**
+     * Can this piece be sold — and, if a location is named, sold *there*?
+     *
+     * The location argument is not decoration. Without it this asked
+     * "is there stock anywhere", while settlement asks "is there stock at
+     * the register in front of me". A piece sitting in another store passed
+     * the first question and failed the second, so the till took the money
+     * and then could not complete the sale. Every caller that is standing in
+     * a particular shop must say which one.
+     */
+    public function isAvailableForSale(?int $locationId = null): bool
     {
         return $this->status === 'listed'
             && ! $this->isLockedFor('sell')
-            && $this->stock()->where('status', 'in_stock')->where('quantity', '>', 0)->exists();
+            && $this->stock()
+                ->where('status', 'in_stock')
+                ->where('quantity', '>', 0)
+                ->when($locationId, fn ($q) => $q->where('location_id', $locationId))
+                ->exists();
+    }
+
+    /** Where this piece is actually sellable right now. */
+    public function availableLocationNames(): string
+    {
+        return $this->stock()
+            ->where('status', 'in_stock')
+            ->where('quantity', '>', 0)
+            ->with('location')
+            ->get()
+            ->map(fn ($row) => $row->location?->name)
+            ->filter()
+            ->implode(', ');
     }
 
     /** Only listed, in-stock items are ever public (Module 7 acceptance). */

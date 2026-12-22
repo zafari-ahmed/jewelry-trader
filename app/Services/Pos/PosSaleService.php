@@ -55,6 +55,16 @@ class PosSaleService
             throw new RuntimeException("Tenders total {$tendered} cents but the sale is {$order->total_cents} cents.");
         }
 
+        // Nothing is charged for a piece that cannot then be handed over.
+        //
+        // markPaid is the real guarantee and stays so: it re-checks every
+        // line under a row lock, which is what makes the sold-once rule hold
+        // against two tills at once. But it runs after the money is taken,
+        // and when it refuses there is no way to un-take it. So the
+        // foreseeable refusals — the piece is at another branch, already
+        // sold, or locked — are caught here, before the customer pays.
+        $this->assertEveryLineIsSellableAt($order);
+
         $payment = $this->payments->pay(
             orderId: $order->id,
             tenders: $tenders,
@@ -68,7 +78,91 @@ class PosSaleService
             throw new RuntimeException($payment->error_message ?: 'Payment failed.');
         }
 
-        return $this->orders->markPaid($order, $payment);
+        try {
+            return $this->orders->markPaid($order, $payment);
+        } catch (\Throwable $e) {
+            // The money is taken and the sale cannot complete. This is the
+            // state that hid a $7,409.40 cash sale for a fortnight: a
+            // succeeded payment against an order still reading pending,
+            // with nothing anywhere saying so.
+            //
+            // It is now recorded as an exception needing a person, and the
+            // message tells whoever is at the counter what has happened
+            // rather than showing them a stack trace.
+            $this->recordUnsettled($order, $payment, $e);
+
+            throw new RuntimeException(
+                "Payment of {$this->money($payment->amount)} was taken but the sale could not be completed: "
+                .$e->getMessage()
+                ." The payment is recorded against {$order->order_number}. Refund or settle it before continuing.",
+                previous: $e,
+            );
+        }
+    }
+
+    /**
+     * Every line, checked where the sale is actually happening.
+     *
+     * @throws RuntimeException naming the first line that cannot be sold
+     */
+    private function assertEveryLineIsSellableAt(Order $order): void
+    {
+        foreach ($order->items()->whereNotNull('product_id')->with('product.stock.location')->get() as $item) {
+            $product = $item->product;
+
+            if (! $product) {
+                continue;
+            }
+
+            if ($product->isLockedFor('sell')) {
+                throw new RuntimeException("{$product->sku} is locked: ".$product->lockReasonFor('sell'));
+            }
+
+            if ($product->isAvailableForSale($order->location_id)) {
+                continue;
+            }
+
+            $elsewhere = $product->availableLocationNames();
+
+            throw new RuntimeException($elsewhere === ''
+                ? "{$product->sku} is no longer available."
+                : "{$product->sku} is not at this location — it is at {$elsewhere}. Transfer it before selling it.");
+        }
+    }
+
+    /** A paid order that could not be settled is never left silent. */
+    private function recordUnsettled(Order $order, \App\Models\Payment $payment, \Throwable $e): void
+    {
+        try {
+            \Illuminate\Support\Facades\Log::critical('Payment taken but order not settled', [
+                'order' => $order->order_number,
+                'payment' => $payment->id,
+                'amount_cents' => $payment->amount,
+                'reason' => $e->getMessage(),
+            ]);
+
+            \App\Models\AuditLog::create([
+                'user_id' => auth()->id(),
+                'action' => 'order.payment_unsettled',
+                'category' => 'financial',
+                'auditable_type' => Order::class,
+                'auditable_id' => $order->id,
+                'new_values' => [
+                    'payment_id' => $payment->id,
+                    'amount_cents' => $payment->amount,
+                    'reason' => $e->getMessage(),
+                ],
+                'ip_address' => request()->ip(),
+                'user_agent' => substr((string) request()->userAgent(), 0, 255),
+            ]);
+        } catch (\Throwable) {
+            // Recording the problem must not become a second problem.
+        }
+    }
+
+    private function money(int $cents): string
+    {
+        return '$'.number_format($cents / 100, 2);
     }
 
     /**

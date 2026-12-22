@@ -100,15 +100,25 @@ class Register extends Component
 
         $product = Product::with(['currentPricing', 'stock'])->findOrFail($productId);
 
-        // The definitive check is at markPaid, under a row lock; this is the
-        // courtesy that keeps unavailable stock out of the cart.
-        if (! $product->isAvailableForSale()) {
-            $this->error = "{$product->sku} is not available for sale.";
+        $cart = $this->cart;
+
+        // Available *at this register*, not available somewhere.
+        //
+        // This used to ask whether the piece was in stock anywhere, which is
+        // a different question from the one settlement asks. A piece sitting
+        // in another branch passed here and then failed at markPaid — after
+        // the money had been taken — leaving a paid customer, an order stuck
+        // on pending, and the piece still listed for sale.
+        if (! $product->isAvailableForSale($cart->locationId)) {
+            $elsewhere = $product->availableLocationNames();
+
+            $this->error = $elsewhere === ''
+                ? "{$product->sku} is not available for sale."
+                : "{$product->sku} is not at this location — it is at {$elsewhere}. Transfer it before selling it.";
 
             return;
         }
 
-        $cart = $this->cart;
         $cart->addProduct($product);
         $this->cartState = $cart->lines;
 
