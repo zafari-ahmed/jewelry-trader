@@ -1125,3 +1125,28 @@ Mail transport stays in `.env`, which is where CLAUDE.md rule 3.1 puts it:
 infrastructure, with no business reason to change it from a form. It is not a
 settings-table value, and it is not something to send through a chat window
 or a ticket.
+
+### The receipt template had never once been rendered
+
+Found immediately after mail started working, by trying to send a real
+receipt rather than the raw test message that had just arrived.
+
+`resources/views/mail/receipt.blade.php` is written with `<x-mail::message>`
+and `<x-mail::table>`. Those live in the `mail` view namespace, which Laravel
+registers inside its Markdown renderer and nowhere else — but `ReceiptMail`
+declared a plain `view:`. Every send threw *No hint path defined for [mail]*.
+
+Two things hid it, and both are worth remembering:
+
+- **`Mail::fake()` records a mailable without rendering it.** Every receipt
+  test in the suite passed against a template that could not be built. The
+  tests asserted that a receipt was *dispatched*, which turns out to be a
+  much weaker claim than it reads as.
+- **Receipts are queued**, so the throw happened inside the queue worker —
+  after `ReceiptSender` had already written `receipt.sent` to the audit log.
+  The trail said the customer had their receipt while the job sat in
+  `failed_jobs`.
+
+One word fixes it (`view:` → `markdown:`). The tests that now guard it render
+for real, including one that sends through the mailer and one that runs the
+queued job, because asserting a dispatch would have caught none of this.
