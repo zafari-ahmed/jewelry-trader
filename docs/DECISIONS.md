@@ -1150,3 +1150,36 @@ Two things hid it, and both are worth remembering:
 One word fixes it (`view:` → `markdown:`). The tests that now guard it render
 for real, including one that sends through the mailer and one that runs the
 queued job, because asserting a dispatch would have caught none of this.
+
+### A settled order with no paid_at
+
+The first real receipt to reach an inbox read:
+
+> Your receipt from Jewelry Trader — Michigan, .
+
+A dangling comma and a full stop where the date belonged, because that
+order had no `paid_at`. Two separate faults behind one symptom.
+
+**The template assumed its own data.** It interpolated the place and the
+date straight into a sentence, so a missing value produced punctuation with
+nothing between it. It now builds the clause from whatever is actually
+known, and falls back to `created_at` for the date — a receipt without a
+date is worse than one with an approximate date, and for a counter sale the
+two are the same moment.
+
+**The larger half was not cosmetic.** `isWithinReturnWindow()` reads
+`paid_at` and treats null as outside the window for ever, so a settled order
+missing it can never be returned or exchanged however recent it is. The
+customer sees a receipt with no date; the shop finds out when somebody tries
+to bring the piece back.
+
+`orders:backfill-paid-at` reports those orders and, with `--fix`, repairs
+them from the settling payment where there is one — that is the actual
+moment of sale and the moment the return window should run from — falling
+back to when the order was raised. It audits every change, because moving a
+return window on a financial record is exactly the sort of repair that
+should leave a trail.
+
+The root cause of the null on the live database is still unknown;
+`markPaid()` has always set it. Possibly an order predating that code.
+Worth watching rather than assuming it is closed.
