@@ -83,10 +83,20 @@ class FindUnsettledSales extends Command
 
     private function describeLine($item, Order $order): string
     {
+        // A line with no product_id was typed in by hand at the till and
+        // never referred to a record, so it is not a missing one. Saying
+        // "product record gone" for both made six test sales look like a
+        // database full of holes.
+        if ($item->product_id === null) {
+            $label = $item->description ?: 'untitled';
+
+            return "{$label}: typed in by hand, no stock record — nothing to settle";
+        }
+
         $product = $item->product;
 
         if (! $product) {
-            return "{$item->sku}: product record gone";
+            return ($item->sku ?: "product #{$item->product_id}").': <fg=red>the product record has been deleted</>';
         }
 
         if ($product->isAvailableForSale($order->location_id)) {
