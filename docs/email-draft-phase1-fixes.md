@@ -1,6 +1,6 @@
 # Draft reply to Tim — testing feedback
 
-**Subject:** All four fixed, plus staff accounts — and two things I need you to decide
+**Subject:** All four fixed, receipts working, and your daughter's account is ready
 
 ---
 
@@ -16,21 +16,30 @@ asked — I'll explain why.
 
 ## The four problems
 
-**1. Receipts.** You were right, and there were three separate reasons:
+**1. Receipts — working now, and tested.** You were right, and it wasn't one
+fault. It was four, stacked on top of each other, which is why nothing
+arrived and nothing looked broken:
 
-- The online checkout never sent one at all. Only the register did. Every web
-  customer bought something and heard nothing. That was a genuine gap in what
-  I built.
+- The online checkout never sent a receipt at all. Only the register did, so
+  every web customer bought something and heard nothing. That was a plain gap
+  in what I built.
 - The register sent its receipt while you waited, so a slow mail server would
-  hold up the counter.
-- Mail has never actually been switched on for your server.
+  have held up the counter, and a failing one could have thrown an error
+  after the card was already charged.
+- Mail had never been switched on for the server.
+- And underneath all that, the receipt itself could not be built. The
+  template was written one way and the code expected another, so every single
+  send would have failed — even with the mail account working perfectly.
 
-All three are fixed in the system: there's now one receipt path for both the
-shop and the register, it sends in the background, and a mail problem can
-never interfere with a sale that's already been paid for.
+That last one is the reason I want to flag this rather than just say "fixed".
+Had we only set up the mail account, you would have tested it, seen a plain
+test message arrive, assumed receipts worked, and still had customers getting
+nothing. I found it by sending a real receipt instead of a test message.
 
-The third one needs your mail details — once I have them, receipts start
-arriving. I'd rather finish that with you than guess at your email provider.
+All four are fixed. There is now one receipt path shared by the shop and the
+register, it sends in the background so nobody waits on it, and a mail
+problem can no longer interfere with a sale that is already paid for. A real
+receipt has been sent end to end and arrived correctly.
 
 **On text messages:** I haven't built that. Sending texts needs a separate
 service, an account and a cost per message (usually about a cent each). Tell
@@ -168,22 +177,49 @@ Separately: California also requires commission agreements to be in writing
 (Labor Code §2751), and that applies to contractors too. The system already
 stores the written terms alongside each person's plan.
 
+## One thing I found that you did not report
+
+Sending that first real receipt turned up something else, and it is worth
+knowing about because you would have met it at the counter rather than on a
+screen.
+
+At least one of your completed orders has no payment timestamp recorded
+against it. The visible symptom was trivial — the receipt printed the shop
+name and then a stray comma where the date should have been. The real
+consequence is not trivial: the system decides whether something is still
+inside the returns window by looking at that timestamp, and an order without
+one is treated as outside the window permanently. **It could never have been
+returned or exchanged, however recently it was sold.**
+
+I have fixed the receipt, and there is now a repair that fills in the missing
+timestamp from the payment that settled the order — the actual moment of
+sale, which is the correct point for a returns window to run from. Every
+repair is recorded in the audit log.
+
+I will be straight with you: I do not yet know why the timestamp was missing,
+because the code that marks an order paid has always written one. It may be
+a single old order from early testing. I would rather tell you that than
+claim it is closed.
+
 ## Phase 2
 
-I'd like to finish four Phase 1 things first, and I think you'll agree once
+I'd like to finish three Phase 1 things first, and I think you'll agree once
 you see the list:
 
 1. **No card payment has ever gone through Stripe.** Every sale so far has
-   been cash. Until one real test card goes through end to end, we don't
-   actually know that part works.
-2. **No email has ever been sent.** Same reasoning.
-3. **Two-factor is still switched off on your account.** It needs to go back
+   been cash. Until one real test card goes through end to end, we do not
+   actually know that part works — and it is the part that takes your money.
+2. **Two-factor is still switched off on your account.** It needs to go back
    on before real inventory and real customers are in there.
-4. **The connection problem**, if it turns out to be your site.
+3. **The connection problem**, if it turns out to be your site rather than
+   the networks those people were on.
 
-None of these is a big piece of work — they're mostly configuration and half
-an hour of checking together. But they're all things that will look like
-Phase 2 bugs if we leave them, and we'll waste a day finding out they weren't.
+Receipts have come off this list since I started writing — they now work and
+have been tested end to end.
+
+None of these is a big piece of work. They are mostly configuration and half
+an hour of checking together. But every one of them would look like a Phase 2
+bug if we left it, and we would waste a day discovering it was not.
 
 Give me the go-ahead and I'll do them in one pass, then Phase 2 starts on
 solid ground.
@@ -200,9 +236,17 @@ Zafar
 
 ### What I need back from you
 
-1. Your email sending details, so receipts actually arrive.
-2. Bracelets — retire it, or keep it?
-3. Text receipts — worth the per-message cost, or leave it?
-4. Shipping labels — is the address label enough, or do you want real
-   carrier postage with tracking? If so, which carrier?
-5. Anyone who saw the connection error — office network, or phone too?
+1. **Bracelets** — retire it, or keep it? You can do this yourself in
+   Settings → Field Rules, and I would rather you decided than I guessed.
+2. **Text receipts** — worth the per-message cost, or leave it?
+3. **Shipping labels** — is the address label enough, or do you want real
+   carrier postage with tracking? If so, which carrier do you use?
+4. **The connection error** — if you can ask one of the people who saw it:
+   were they on an office or school network, and does it work on their phone
+   with wifi switched off? That answers it in a minute.
+5. **Your accountant on the contractor question**, before anyone is set that
+   way in the system.
+
+One housekeeping note: your location records have no street addresses yet, so
+the return address on a shipping label is blank apart from the company name.
+Settings → Locations, five minutes.
